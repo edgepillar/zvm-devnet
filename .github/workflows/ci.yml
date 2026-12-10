@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 60
     env:
       COMPOSE_FILE: docker-compose.yml:compose.relayer-ci.yml
+      COMPOSE_PROJECT_NAME: zvm-relayer-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -43,6 +44,18 @@ jobs:
       - run: docker compose config -q
       - run: docker compose build
       - run: docker compose up -d
+      - name: Verify the live Relayer process privileges
+        run: |
+          docker compose exec -T relayer awk '
+            $1 == "Uid:" { uid = ($2 == 10001 && $3 == 10001) }
+            $1 == "Gid:" { gid = ($2 == 10001 && $3 == 10001) }
+            $1 == "CapEff:" { capabilities = ($2 ~ /^0+$/) }
+            $1 == "NoNewPrivs:" { no_new_privileges = ($2 == 1) }
+            END { exit !(uid && gid && capabilities && no_new_privileges) }
+          ' /proc/1/status
+          relayer_id="$(docker compose ps --quiet relayer)"
+          test -n "$relayer_id"
+          test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$relayer_id")" = true
       - name: Setup and the sanity check
         run: |
           docker compose logs -f --no-log-prefix setup &
@@ -91,5 +104,7 @@ jobs:
           docker compose run --rm setup seed
           docker compose run --rm setup seed-state >seed-after.json
           cmp seed-before.json seed-after.json
+      - name: Reopen a staged copy of a root-owned admission store
+        run: bash scripts/check-relayer-volume-copy.sh
       - if: failure()
         run: docker compose logs --tail 200

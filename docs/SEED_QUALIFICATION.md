@@ -47,6 +47,13 @@ the same positive retained transaction and byte counts. It then revalidates
 the existing seed evidence. The default Compose invocation keeps the Relayer
 in volatile mode.
 
+The hosted Compose profile runs the Relayer with a read-only root filesystem
+and verifies UID and GID 10001 on the running process. A separate final check
+copies a stopped, populated admission store into a disposable root-owned
+fixture, then stages a second copy for the service user. The staged store must
+reopen with the original record and byte counts. Both source content digests
+are checked after the staged copy is exercised.
+
 A source proposal or green lightweight control is not a successful full stack.
 Keep the actual workflow revision, attempt, platform, exit and step outcomes.
 These are isolated integration observations through the selected local RPCs,

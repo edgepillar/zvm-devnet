@@ -1,6 +1,9 @@
 services:
   relayer:
     command: [relayer, -devnet-signers, -config=/config/rollup.json, -l1=http://l1-rpc:35997, -eth=http://reth:8545, -listen=:8547, -admission-store=/relayer-data/admissions]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     volumes:
       - relayer-admissions:/relayer-data
     healthcheck:

@@ -27,11 +27,19 @@ jobs:
     needs: seed-controls
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      COMPOSE_FILE: docker-compose.yml:compose.relayer-ci.yml
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
           persist-credentials: false
+      - name: Verify recursive Relayer and Core checkout
+        run: |
+          test "$(git -C zvm-relayer rev-parse HEAD)" = "$(git rev-parse HEAD:zvm-relayer)"
+          test "$(git -C zvm-relayer/zvm-core rev-parse HEAD)" = "$(git -C zvm-relayer rev-parse HEAD:zvm-core)"
+          git -C zvm-relayer rev-parse HEAD
+          git -C zvm-relayer/zvm-core rev-parse HEAD
       - run: docker compose config -q
       - run: docker compose build
       - run: docker compose up -d
@@ -53,6 +61,30 @@ jobs:
         run: docker compose run --rm setup seed
       - name: Require exact completed seeded settlement
         run: docker compose run --rm setup check --require-seed
+      - name: Reopen the retained Relayer admissions after restart
+        shell: bash
+        run: |
+          relayer_admissions() {
+            docker compose exec -T relayer wget -q -T 3 -O - http://127.0.0.1:8547/status |
+              jq -ce '
+                select(.ready and .recoveryStatus == "complete" and
+                  .admissionDurable and .admissionMode == "local-sync") |
+                .admissionStorage |
+                select(.healthy and .retainedRecords > 0 and .retainedRawBytes > 0) |
+                {retainedRecords, retainedRawBytes}'
+          }
+          before="$(relayer_admissions)"
+          docker compose restart -t 15 relayer
+          after=""
+          for attempt in {1..30}; do
+            if after="$(relayer_admissions)"; then
+              break
+            fi
+            sleep 3
+          done
+          test -n "$after"
+          test "$before" = "$after"
+          printf 'Retained Relayer admissions before and after restart %s\n' "$after"
       - name: A second seed preserves the selected account and evidence state
         run: |
           docker compose run --rm setup seed-state >seed-before.json

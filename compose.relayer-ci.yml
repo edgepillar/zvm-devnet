@@ -1,0 +1,18 @@
+services:
+  relayer:
+    command: [relayer, -devnet-signers, -config=/config/rollup.json, -l1=http://l1-rpc:35997, -eth=http://reth:8545, -listen=:8547, -admission-store=/relayer-data/admissions]
+    volumes:
+      - relayer-admissions:/relayer-data
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8547/health']
+      interval: 3s
+      timeout: 5s
+      start_period: 10s
+      retries: 25
+  setup:
+    depends_on:
+      relayer:
+        condition: service_healthy
+
+volumes:
+  relayer-admissions:

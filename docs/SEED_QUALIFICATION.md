@@ -40,6 +40,13 @@ account nonces, the two selected NoM account frontiers and both evidence-file
 hashes. The files contain development identities; they are not uploaded as
 public diagnostic artifacts or treated as credentials for another network.
 
+The paired Relayer qualification uses a CI Compose override to enable its
+local synchronous admission store on a named volume. After completed seed
+settlement, CI restarts only the Relayer and requires completed recovery and
+the same positive retained transaction and byte counts. It then revalidates
+the existing seed evidence. The default Compose invocation keeps the Relayer
+in volatile mode.
+
 A source proposal or green lightweight control is not a successful full stack.
 Keep the actual workflow revision, attempt, platform, exit and step outcomes.
 These are isolated integration observations through the selected local RPCs,

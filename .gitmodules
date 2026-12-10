@@ -6,7 +6,7 @@
 	url = https://github.com/Zenoglyphs-VM/zvm-node.git
 [submodule "zvm-relayer"]
 	path = zvm-relayer
-	url = https://github.com/Zenoglyphs-VM/zvm-relayer.git
+	url = https://github.com/edgepillar/zvm-relayer.git
 [submodule "zvm-bridge"]
 	path = zvm-bridge
 	url = https://github.com/Zenoglyphs-VM/zvm-bridge.git

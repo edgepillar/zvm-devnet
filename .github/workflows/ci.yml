@@ -87,7 +87,11 @@ jobs:
                 {retainedRecords, retainedRawBytes}'
           }
           before="$(relayer_admissions)"
-          docker compose restart -t 15 relayer
+          relayer_id="$(docker compose ps --quiet relayer)"
+          test -n "$relayer_id"
+          docker compose stop --timeout 15 relayer
+          test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$relayer_id")" = "exited 0"
+          docker compose start relayer
           after=""
           for attempt in {1..30}; do
             if after="$(relayer_admissions)"; then
@@ -97,7 +101,7 @@ jobs:
           done
           test -n "$after"
           test "$before" = "$after"
-          printf 'Retained Relayer admissions before and after restart %s\n' "$after"
+          printf 'Relayer exited zero and reopened retained admissions %s\n' "$after"
       - name: A second seed preserves the selected account and evidence state
         run: |
           docker compose run --rm setup seed-state >seed-before.json

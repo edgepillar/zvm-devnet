@@ -29,17 +29,7 @@ admission_snapshot() {
 
 expected="$(admission_snapshot "$relayer")"
 docker compose stop --timeout 15 relayer
-case "$(docker inspect --format '{{.State.Running}} {{.State.ExitCode}}' "$relayer")" in
-  "false 0") ;;
-  "false 1")
-    # This Relayer reports its handled cancellation through the CLI exit path.
-    docker logs --tail 10 "$relayer" 2>&1 | grep -Fx 'zvm-relayer relayer: context canceled'
-    ;;
-  *)
-    printf 'The Relayer did not complete its shutdown path\n' >&2
-    exit 1
-    ;;
-esac
+test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$relayer")" = "exited 0"
 
 legacy_volume=""
 staged_volume=""
@@ -49,8 +39,10 @@ cleanup() {
   if [[ -n "$staged_container" ]]; then
     if (( outcome != 0 )); then
       docker logs --tail 15 "$staged_container" >&2 || true
+      docker rm --force "$staged_container" >/dev/null || outcome=1
+    else
+      docker rm "$staged_container" >/dev/null || outcome=1
     fi
-    docker rm --force "$staged_container" >/dev/null || outcome=1
   fi
   if [[ -n "$legacy_volume" ]]; then
     docker volume rm "$legacy_volume" >/dev/null || outcome=1
@@ -120,7 +112,10 @@ for attempt in {1..30}; do
   sleep 3
 done
 test "$actual" = "$expected"
+docker stop --time 15 "$staged_container" >/dev/null
+test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$staged_container")" = "exited 0"
 test "$(store_digest "$live_volume")" = "$live_digest"
 test "$(store_digest "$legacy_volume")" = "$legacy_digest"
 printf 'Staged root-owned store reopened as UID 10001 %s\n' "$actual"
+printf 'Original Relayer and staged copy both exited zero after SIGTERM\n'
 printf 'Original store and root-owned fixture content digests matched after validation\n'

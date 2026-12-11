@@ -42,17 +42,18 @@ public diagnostic artifacts or treated as credentials for another network.
 
 The paired Relayer qualification uses a CI Compose override to enable its
 local synchronous admission store on a named volume. After completed seed
-settlement, CI restarts only the Relayer and requires completed recovery and
-the same positive retained transaction and byte counts. It then revalidates
-the existing seed evidence. The default Compose invocation keeps the Relayer
-in volatile mode.
+settlement, CI stops and starts only the Relayer and requires exit code zero,
+completed recovery and the same positive retained transaction and byte counts.
+It then revalidates the existing seed evidence. The default Compose invocation
+keeps the Relayer in volatile mode.
 
 The hosted Compose profile runs the Relayer with a read-only root filesystem
 and verifies UID and GID 10001 on the running process. A separate final check
 copies a stopped, populated admission store into a disposable root-owned
 fixture, then stages a second copy for the service user. The staged store must
 reopen with the original record and byte counts. Both source content digests
-are checked after the staged copy is exercised.
+are checked after the staged copy is exercised. Both the original process
+and the staged process must exit with code zero after SIGTERM.
 
 A source proposal or green lightweight control is not a successful full stack.
 Keep the actual workflow revision, attempt, platform, exit and step outcomes.
